@@ -1,6 +1,7 @@
 import html
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime
@@ -65,6 +66,13 @@ GOLD_LABELS = {
     "VÀNG MIẾNG SJC (Vàng SJC)": "Vàng miếng SJC",
     "NHẪN TRÒN TRƠN (Vàng Rồng Thăng Long)": "Vàng nhẫn BTMC",
 }
+# GitHub Actions (Azure) không kết nối được api.btmc.vn -> dự phòng webgia.com
+WEBGIA_SJC_URL = "https://webgia.com/gia-vang/sjc/"
+WEBGIA_BTMC_URL = "https://webgia.com/gia-vang/bao-tin-minh-chau/"
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+)
 FX_CODES = [("USD", "USD"), ("EUR", "EUR"), ("JPY", "JPY"), ("CNY", "CNY")]
 
 PLAIN_HEADERS = {"User-Agent": "TelegramNewsBot/1.0 (RSS reader)", "Accept": "*/*"}
@@ -184,8 +192,9 @@ def format_weather(now, w):
 
 
 def trieu(vnd_str):
+    # BTMC trả đồng/chỉ (13050000) -> "130,5" triệu đồng/lượng (1 lượng = 10 chỉ)
     try:
-        return f"{int(float(vnd_str)) / 1_000_000:.1f}".replace(".", ",")
+        return f"{int(float(vnd_str)) / 100_000:.1f}".replace(".", ",")
     except Exception:
         return None
 
@@ -225,6 +234,12 @@ def get_gold():
             result["items"].append({"label": g["label"], "buy": g["buy"], "sell": g["sell"]})
             if result["time"] is None or g["stamp"] > result["time"]:
                 result["time"] = g["stamp"]
+    if not result["items"]:
+        wg = get_gold_webgia()
+        if wg["items"]:
+            print(f"[INFO] Lấy giá vàng trong nước từ webgia.com ({len(wg['items'])} mức giá)")
+            result["items"] = wg["items"]
+            result["time"] = wg["time"]
     try:
         x = requests.get(XAU_URL, headers=PLAIN_HEADERS, timeout=15)
         x.raise_for_status()
@@ -233,6 +248,69 @@ def get_gold():
             result["xau"] = f"{float(price):,.0f}".replace(",", ".")
     except Exception as exc:
         print(f"[WARN] Không lấy được giá vàng thế giới: {exc}")
+    return result
+
+
+def webgia_rows(url):
+    resp = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=20)
+    resp.raise_for_status()
+    rows = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", resp.text, flags=re.S | re.I):
+        cells = [
+            html.unescape(re.sub(r"<[^>]+>", "", c)).strip()
+            for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, flags=re.S | re.I)
+        ]
+        if cells:
+            rows.append(cells)
+    stamp = None
+    m = re.search(r"Cập nhật lúc (\d{1,2}:\d{2}):\d{2} (\d{2}/\d{2}/\d{4})", resp.text)
+    if m:
+        try:
+            stamp = datetime.strptime(f"{m.group(1)} {m.group(2)}", "%H:%M %d/%m/%Y")
+        except ValueError:
+            pass
+    return rows, stamp
+
+
+def trieu_chi(raw):
+    # webgia ghi đồng/chỉ ("13.200.000") -> "132,0" triệu đồng/lượng
+    digits = re.sub(r"[^0-9]", "", raw or "")
+    if not digits:
+        return None
+    return f"{int(digits) / 100_000:.1f}".replace(".", ",")
+
+
+def webgia_pick(rows, target):
+    for cells in rows:
+        if target in cells:
+            i = cells.index(target)
+            if i + 2 < len(cells):
+                buy = trieu_chi(cells[i + 1])
+                sell = trieu_chi(cells[i + 2])
+                if buy and sell:
+                    return buy, sell
+    return None
+
+
+def get_gold_webgia():
+    result = {"items": [], "time": None}
+    targets = [
+        (WEBGIA_SJC_URL, "Vàng SJC 1L, 10L, 1KG", "Vàng miếng SJC"),
+        (WEBGIA_BTMC_URL, "Nhẫn tròn trơn 999.9 (24k)", "Vàng nhẫn BTMC"),
+    ]
+    for url, target, label in targets:
+        try:
+            rows, stamp = webgia_rows(url)
+        except Exception as exc:
+            print(f"[WARN] Không lấy được webgia {url}: {exc}")
+            continue
+        picked = webgia_pick(rows, target)
+        if not picked:
+            print(f"[WARN] Không tìm thấy '{target}' trên webgia")
+            continue
+        result["items"].append({"label": label, "buy": picked[0], "sell": picked[1]})
+        if stamp and (result["time"] is None or stamp > result["time"]):
+            result["time"] = stamp
     return result
 
 
@@ -298,7 +376,9 @@ def format_market(gold, fx):
         if gold.get("time"):
             lines.append(f"(Cập nhật lúc {gold['time']:%H:%M ngày %d/%m})")
     else:
-        lines.append("(Không lấy được giá vàng hôm nay.)")
+        lines.append("(Không lấy được giá vàng trong nước hôm nay.)")
+        if gold.get("xau"):
+            lines.append(f"Vàng thế giới: {gold['xau']} USD/oz")
     lines.append("")
     if fx.get("rows"):
         lines.append("<b>Tỷ giá Vietcombank</b>")
