@@ -1,0 +1,54 @@
+name: Ban tin moi ngay (thoi tiet - the thao - gia vang)
+
+on:
+  schedule:
+    # 7:00 sáng giờ Việt Nam (00:00 UTC) mỗi ngày
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ban-tin-moi-ngay
+  cancel-in-progress: false
+
+jobs:
+  daily2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Lay code
+        uses: actions/checkout@v4
+      - name: Cai Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cai thu vien
+        run: pip install -r requirements.txt
+      - name: Gui ban tin moi ngay
+        env:
+          BOT2_TOKEN: ${{ secrets.BOT2_TOKEN }}
+          BOT2_CHAT_ID: ${{ secrets.BOT2_CHAT_ID }}
+        run: python daily2.py
+      - name: Luu state2.json
+        run: |
+          set -e
+          [ -f state2.json ] || { echo "Khong co state2.json, bo qua"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state2.json
+          if git diff --cached --quiet; then
+            echo "state2.json khong doi"
+            exit 0
+          fi
+          git commit -m "Update state2"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Khong push duoc state2.json"
+          exit 1
