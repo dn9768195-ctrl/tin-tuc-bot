@@ -85,6 +85,19 @@ Workflow **Tin nong (cap nhat lien tuc)** tự chạy **mỗi 5 phút** trên Gi
 - Muốn tạm tắt tin nóng: **Actions → Tin nong (cap nhat lien tuc) → dấu `...` → Disable workflow**.
 - Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python breaking.py` — in ra tin sẽ đăng.
 
+## Bot thứ 2: "Bản Tin Mỗi Ngày" (thời tiết - thể thao - giá vàng, tỷ giá)
+
+Bot thứ hai là **bot Telegram riêng** (`@ban_tin_moi_ngay_bot`) đăng lên **channel riêng** (ví dụ `@bantinmoingay24h`). Workflow **Ban tin moi ngay (thoi tiet - the thao - gia vang)** tự chạy **7:00 sáng** mỗi ngày (cron `0 0 * * *` UTC):
+
+1. **Thời tiết** Hà Nội: hiện tại (nhiệt độ, cảm giác, độ ẩm, gió) + hôm nay + ngày mai (mưa, cao/thấp nhất, khả năng mưa) — nguồn Open-Meteo.
+2. **Giá vàng & tỷ giá**: vàng miếng SJC, vàng nhẫn BTMC (triệu đồng/lượng), vàng thế giới (USD/oz) — nguồn BTMC, dự phòng webgia.com; tỷ giá Vietcombank USD/EUR/JPY/CNY — nguồn Vietcombank, dự phòng open.er-api.com.
+3. **3 tin thể thao trong nước** (Tuổi Trẻ, Thanh Niên, Dân Trí, VietNamNet).
+4. **3 tin thể thao quốc tế** từ BBC Sport, The Guardian, Sky Sports — **tiêu đề được dịch ngắn gọn sang tiếng Việt** (Google Translate miễn phí, dự phòng MyMemory; dịch lỗi thì giữ nguyên tiếng Anh), có ghi "(dịch)".
+
+- Secret cần thêm: `BOT2_TOKEN` (token bot thứ 2) và `BOT2_CHAT_ID` (id channel thứ 2). `WEATHER_CITY` dùng chung với bản tin 8:00.
+- Chạy tay: **Actions → Ban tin moi ngay (thoi tiet - the thao - gia vang) → Run workflow**.
+- Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python daily2.py`.
+
 ## Lưu ý
 
 - **Lộ token**: vào Telegram, nhắn BotFather gõ `/token` (hoặc `/revoke`) để cấp token mới, rồi cập nhật lại secret `TELEGRAM_BOT_TOKEN`.
@@ -98,11 +111,14 @@ Workflow **Tin nong (cap nhat lien tuc)** tự chạy **mỗi 5 phút** trên Gi
 
 - `bot.py` — code bản tin 8:00: lời chào + thời tiết, đọc RSS, chọn 5 tin AI + 5 tin Chính trị - Pháp luật, gửi Telegram.
 - `breaking.py` — code tin nóng: quét tin mới nhất mỗi 5 phút, lọc theo từ khoá khẩn cấp/AI mới, gửi Telegram.
+- `daily2.py` — code bot thứ 2 "Bản Tin Mỗi Ngày": thời tiết, giá vàng & tỷ giá, thể thao trong nước + quốc tế (dịch tiếng Việt).
 - `requirements.txt` — thư viện cần cài (`requests`, `feedparser`).
 - `.github/workflows/news.yml` — lịch chạy tự động 8:00 sáng mỗi ngày trên GitHub Actions.
 - `.github/workflows/breaking.yml` — lịch chạy tin nóng mỗi 5 phút trên GitHub Actions.
+- `.github/workflows/daily2.yml` — lịch chạy bot thứ 2 lúc 7:00 sáng mỗi ngày trên GitHub Actions.
 - `state.json` — danh sách bài đã đăng của bản tin 8:00, do bot tự tạo sau lần chạy đầu.
 - `breaking_state.json` — danh sách bài đã đăng tin nóng, do bot tự tạo khi có tin nóng đầu tiên.
+- `state2.json` — danh sách bài thể thao đã đăng của bot thứ 2, do bot tự tạo sau lần chạy đầu.
 
 ## Nếu có lỗi
 
