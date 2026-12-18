@@ -6,6 +6,8 @@ Bot miễn phí: mỗi ngày lúc **8:00 sáng** (giờ Việt Nam), GitHub Acti
 2. **5 tin AI** mới nhất (VnExpress AI, Tuổi Trẻ, Thanh Niên, VOV, Dân Trí — lọc bài có từ khoá AI)
 3. **5 tin Chính trị - Pháp luật** mới nhất (VnExpress, Tuổi Trẻ, Thanh Niên, VOV, Dân Trí, Nhân Dân)
 
+4. **Tin nóng cập nhật liên tục**: cứ khoảng **5 phút** bot quét trang "tin mới nhất" của VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, Nhân Dân và chuyên mục AI VnExpress. Bài mới hơn 90 phút có tiêu đề chứa từ khoá khẩn cấp/quan trọng (tấn công, tên lửa, động đất, bão, cháy lớn, tử vong, khởi tố, bắt giữ, nghị định, quy định mới, trừng phạt…) hoặc tin AI mới (ra mắt, chính thức, công bố, phát hành, nâng cấp…) được đăng ngay với nhãn **TIN NÓNG**.
+
 Mỗi chuyên mục lấy tối đa 2 bài/báo để danh sách đa dạng nguồn; chỉ lấy bài mới hơn 48 giờ và chưa từng đăng.
 
 Không cần bật máy tính, không cần cài gì trên máy — chỉ cần trình duyệt và Telegram.
@@ -41,9 +43,9 @@ Không cần bật máy tính, không cần cài gì trên máy — chỉ cần 
 ## Bước 4: Đưa code lên GitHub
 
 1. Vào https://github.com/new, đặt tên repo (ví dụ `tin-tuc-bot`), chọn **Public** hoặc **Private** đều được, bấm **Create repository**.
-2. Ở trang repo mới: **Add file → Upload files**, kéo thả `bot.py`, `requirements.txt`, `README.md` (và `state.json` nếu có) cùng **cả thư mục `.github`** (chứa `workflows/news.yml`). Bấm **Commit changes**.
-3. Nếu web không nhận thư mục `.github`: bấm dấu chấm `.` trên bàn phím để mở trình sửa code trên trình duyệt → tạo file mới → gõ tên `.github/workflows/news.yml` → dán nội dung file `news.yml` → Commit.
-4. Kiểm tra: trên repo phải thấy `bot.py`, `requirements.txt`, và đường dẫn `.github/workflows/news.yml`.
+2. Ở trang repo mới: **Add file → Upload files**, kéo thả `bot.py`, `breaking.py`, `requirements.txt`, `README.md` (và `state.json` nếu có) cùng **cả thư mục `.github`** (chứa `workflows/news.yml` và `workflows/breaking.yml`). Bấm **Commit changes**.
+3. Nếu web không nhận thư mục `.github`: bấm dấu chấm `.` trên bàn phím để mở trình sửa code trên trình duyệt → tạo file mới → gõ tên `.github/workflows/news.yml` → dán nội dung file `news.yml` → Commit. Làm tương tự cho `.github/workflows/breaking.yml`.
+4. Kiểm tra: trên repo phải thấy `bot.py`, `breaking.py`, `requirements.txt`, và đường dẫn `.github/workflows/news.yml`, `.github/workflows/breaking.yml`.
 
 ## Bước 5: Thêm token và chat_id vào Secrets
 
@@ -69,21 +71,38 @@ Vào **Settings → Secrets and variables → Actions → New repository secret*
 - `FEEDS_AI`: các URL RSS cách nhau dấu phẩy — ghi đè nguồn tin AI mặc định (khi tự nhập thì bot lấy nguyên bài, không lọc từ khoá).
 - `FEEDS_POLITICS`: các URL RSS cách nhau dấu phẩy — ghi đè nguồn tin Chính trị - Pháp luật mặc định.
 
+## Chế độ tin nóng (cập nhật liên tục)
+
+Workflow **Tin nong (cap nhat lien tuc)** tự chạy **mỗi 5 phút** trên GitHub Actions (miễn phí, không cần bật máy tính):
+
+- Quét "tin mới nhất" của VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, Nhân Dân + chuyên mục AI VnExpress.
+- Chỉ xét bài **mới hơn 90 phút**; tiêu đề khớp từ khoá nóng trong `breaking.py` (`HOT_KEYWORDS` — an ninh/quân sự, thiên tai, chính trị - pháp luật, kinh tế lớn) → đăng ngay.
+- Tin AI: bài ở chuyên mục AI (hoặc bài có nhắc AI ở báo khác) mà tiêu đề có từ khoá ra mắt/công bố/phát hành/chính thức/nâng cấp/ngừng hoạt động… (`AI_NEWS_WORDS`) → đăng ngay.
+- Mỗi lần tối đa **3 tin**, mỗi bài chỉ đăng 1 lần (ghi vào `breaking_state.json`); bài đã đăng tin nóng sẽ **không lặp lại** trong bản tin 8:00.
+- Tin nóng hiện trong channel với nhãn **TIN NÓNG — HH:MM** (giờ đăng bài).
+- **Độ trễ**: GitHub có thể trễ vài phút (đôi khi hơn) so với lúc báo đăng bài — nhanh hơn nhiều so với 8:00 nhưng không tức thì như xem báo trực tiếp.
+- Chọn tin bằng từ khoá tự động nên có thể **bỏ sót** tin không chứa từ khoá, hoặc đôi khi đăng tin hơi "thừa". Muốn chỉnh: sửa danh sách `HOT_KEYWORDS` / `AI_NEWS_WORDS` trong `breaking.py`.
+- Muốn tạm tắt tin nóng: **Actions → Tin nong (cap nhat lien tuc) → dấu `...` → Disable workflow**.
+- Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python breaking.py` — in ra tin sẽ đăng.
+
 ## Lưu ý
 
 - **Lộ token**: vào Telegram, nhắn BotFather gõ `/token` (hoặc `/revoke`) để cấp token mới, rồi cập nhật lại secret `TELEGRAM_BOT_TOKEN`.
 - **Giới hạn miễn phí của GitHub Actions**: repo **Public** không giới hạn số phút; repo **Private** được khoảng 2.000 phút/tháng — bot này chạy chưa tới 1 phút mỗi ngày.
-- Bot chỉ đăng bài **chưa có trong `state.json`** và **mới hơn 48 giờ**, nên không bị trùng hay spam.
-- File `state.json` do workflow tự tạo và tự cập nhật sau mỗi lần chạy — không cần sửa tay.
-- Muốn bot ngừng đăng: **Actions → Ban tin sang 8h → dấu `...` → Disable workflow**.
+- Bot chỉ đăng bài **chưa có trong `state.json` / `breaking_state.json`** và **mới hơn 48 giờ** (riêng tin nóng: 90 phút), nên không bị trùng hay spam.
+- File `state.json` và `breaking_state.json` do workflow tự tạo và tự cập nhật sau mỗi lần chạy — không cần sửa tay.
+- Muốn bot ngừng đăng: **Actions → Ban tin sang 8h → dấu `...` → Disable workflow** (và làm tương tự với **Tin nong** nếu muốn tắt cả tin nóng).
 - Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python bot.py` — in ra đúng nội dung sẽ đăng.
 
 ## Các file trong repo
 
-- `bot.py` — code chính: lời chào + thời tiết, đọc RSS, chọn 5 tin AI + 5 tin Chính trị - Pháp luật, gửi Telegram.
+- `bot.py` — code bản tin 8:00: lời chào + thời tiết, đọc RSS, chọn 5 tin AI + 5 tin Chính trị - Pháp luật, gửi Telegram.
+- `breaking.py` — code tin nóng: quét tin mới nhất mỗi 5 phút, lọc theo từ khoá khẩn cấp/AI mới, gửi Telegram.
 - `requirements.txt` — thư viện cần cài (`requests`, `feedparser`).
 - `.github/workflows/news.yml` — lịch chạy tự động 8:00 sáng mỗi ngày trên GitHub Actions.
-- `state.json` — danh sách bài đã đăng, do bot tự tạo sau lần chạy đầu.
+- `.github/workflows/breaking.yml` — lịch chạy tin nóng mỗi 5 phút trên GitHub Actions.
+- `state.json` — danh sách bài đã đăng của bản tin 8:00, do bot tự tạo sau lần chạy đầu.
+- `breaking_state.json` — danh sách bài đã đăng tin nóng, do bot tự tạo khi có tin nóng đầu tiên.
 
 ## Nếu có lỗi
 
@@ -93,3 +112,4 @@ Vào **Settings → Secrets and variables → Actions → New repository secret*
 - **Log báo không lấy được thời tiết**: kiểm tra tên `WEATHER_CITY` (gõ đúng tên thành phố); bot vẫn đăng tin, chỉ thiếu phần thời tiết.
 - **Một vài feed bị bỏ qua**: bình thường — báo có thể đổi địa chỉ RSS hoặc chặn tạm thời; bot vẫn đăng các báo còn lại.
 - **Chạy xong không thấy tin nào**: có thể các bài mới nhất đều đã được đăng trước đó, hoặc đều cũ hơn 48 giờ.
+- **Tin nóng không thấy đăng**: bình thường nếu trong 90 phút qua không có bài mới nào khớp từ khoá; mở tab **Actions → Tin nong (cap nhat lien tuc)** xem log dòng `Tin nóng: ... bài mới khớp từ khoá` để biết bot đã quét được gì.
