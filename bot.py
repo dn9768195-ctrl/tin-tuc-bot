@@ -13,6 +13,7 @@ import feedparser
 import requests
 
 STATE_FILE = Path("state.json")
+BREAKING_STATE_FILE = Path("breaking_state.json")
 MAX_STATE = 1000
 PER_CATEGORY = 5
 MAX_AGE_HOURS = 48
@@ -136,19 +137,23 @@ def norm_link(url):
         return url.strip()
 
 
-def load_state():
-    if not STATE_FILE.exists():
+def load_keys(path):
+    if not path.exists():
         return []
     try:
-        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
-        print(f"[WARN] Không đọc được state.json ({exc}), coi như rỗng")
+        print(f"[WARN] Không đọc được {path.name} ({exc}), coi như rỗng")
         return []
     if isinstance(data, dict):
         data = list(data.keys())
     if isinstance(data, list):
         return [norm_link(str(x)) for x in data if str(x).strip()]
     return []
+
+
+def load_state():
+    return load_keys(STATE_FILE)
 
 
 def save_state(keys):
@@ -411,7 +416,8 @@ def main():
         sys.exit(1)
 
     state = load_state()
-    known = set(state)
+    # gộp link đã đăng ở chế độ tin nóng để bản tin 8h không đăng trùng
+    known = set(state) | set(load_keys(BREAKING_STATE_FILE))
     now = datetime.now(VN_TZ)
 
     ok_ai, ai_cands = collect_candidates(ai_feeds, known)
