@@ -1,0 +1,58 @@
+name: Tin nong (cap nhat lien tuc)
+
+on:
+  schedule:
+    # Cứ 5 phút quét một lần (GitHub có thể trễ vài phút khi đông)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tin-nong
+  cancel-in-progress: false
+
+jobs:
+  breaking-news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Lay code
+        uses: actions/checkout@v4
+
+      - name: Cai Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cai thu vien
+        run: pip install -r requirements.txt
+
+      - name: Quet tin nong
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python breaking.py
+
+      - name: Luu breaking_state.json
+        run: |
+          set -e
+          [ -f breaking_state.json ] || { echo "Khong co breaking_state.json, bo qua"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add breaking_state.json
+          if git diff --cached --quiet; then
+            echo "breaking_state.json khong doi"
+            exit 0
+          fi
+          git commit -m "Update breaking state"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Khong push duoc breaking_state.json"
+          exit 1
