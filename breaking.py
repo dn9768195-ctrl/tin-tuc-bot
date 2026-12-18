@@ -24,13 +24,17 @@ from bot import (
 MAX_AGE_MINUTES = 90
 MAX_PER_RUN = 3
 
-# "tin mới nhất" của các báo lớn + chuyên mục AI VnExpress
+# "tin mới nhất" của các báo lớn + chuyên mục công nghệ (bắt tin AI mới) + chuyên mục AI VnExpress
 BREAKING_FEEDS = [
     ("https://vnexpress.net/rss/tin-moi-nhat.rss", "general"),
     ("https://tuoitre.vn/rss/tin-moi-nhat.rss", "general"),
     ("https://thanhnien.vn/rss/home.rss", "general"),
     ("https://dantri.com.vn/rss/tin-moi-nhat.rss", "general"),
     ("https://nhandan.vn/rss/tin-moi-nhat.rss", "general"),
+    ("https://tuoitre.vn/rss/cong-nghe.rss", "general"),
+    ("https://thanhnien.vn/rss/cong-nghe.rss", "general"),
+    ("https://dantri.com.vn/rss/cong-nghe.rss", "general"),
+    ("https://vov.vn/rss/cong-nghe.rss", "general"),
     ("https://vnexpress.net/rss/ai.rss", "ai"),
 ]
 
