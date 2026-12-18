@@ -75,7 +75,7 @@ Vào **Settings → Secrets and variables → Actions → New repository secret*
 
 Workflow **Tin nong (cap nhat lien tuc)** tự chạy **mỗi 5 phút** trên GitHub Actions (miễn phí, không cần bật máy tính):
 
-- Quét "tin mới nhất" của VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, Nhân Dân + chuyên mục AI VnExpress.
+- Quét "tin mới nhất" của VnExpress, Tuổi Trẻ, Thanh Niên, Dân Trí, Nhân Dân + chuyên mục công nghệ của Tuổi Trẻ, Thanh Niên, Dân Trí, VOV + chuyên mục AI VnExpress. (Máy chủ GitHub đôi khi bị VnExpress/VOV chặn — bot tự bỏ qua báo đó và vẫn quét các báo còn lại.)
 - Chỉ xét bài **mới hơn 90 phút**; tiêu đề khớp từ khoá nóng trong `breaking.py` (`HOT_KEYWORDS` — an ninh/quân sự, thiên tai, chính trị - pháp luật, kinh tế lớn) → đăng ngay.
 - Tin AI: bài ở chuyên mục AI (hoặc bài có nhắc AI ở báo khác) mà tiêu đề có từ khoá ra mắt/công bố/phát hành/chính thức/nâng cấp/ngừng hoạt động… (`AI_NEWS_WORDS`) → đăng ngay.
 - Mỗi lần tối đa **3 tin**, mỗi bài chỉ đăng 1 lần (ghi vào `breaking_state.json`); bài đã đăng tin nóng sẽ **không lặp lại** trong bản tin 8:00.
