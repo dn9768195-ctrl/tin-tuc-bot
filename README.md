@@ -1,0 +1,95 @@
+# Bot Telegram - Bản tin sáng 8h (AI + Chính trị - Pháp luật)
+
+Bot miễn phí: mỗi ngày lúc **8:00 sáng** (giờ Việt Nam), GitHub Actions tự chạy và đăng lên channel Telegram của bạn:
+
+1. **Lời chào buổi sáng** + ngày, giờ + thời tiết (nhiệt độ hiện tại, cảm giác, cao/thấp nhất, độ ẩm — nguồn Open-Meteo, mặc định **Hà Nội**)
+2. **5 tin AI** mới nhất (VnExpress AI, Tuổi Trẻ, Thanh Niên, VOV, Dân Trí — lọc bài có từ khoá AI)
+3. **5 tin Chính trị - Pháp luật** mới nhất (VnExpress, Tuổi Trẻ, Thanh Niên, VOV, Dân Trí, Nhân Dân)
+
+Mỗi chuyên mục lấy tối đa 2 bài/báo để danh sách đa dạng nguồn; chỉ lấy bài mới hơn 48 giờ và chưa từng đăng.
+
+Không cần bật máy tính, không cần cài gì trên máy — chỉ cần trình duyệt và Telegram.
+
+## Chuẩn bị
+
+- Một tài khoản Telegram (điện thoại hoặc bản máy tính).
+- Một tài khoản GitHub (miễn phí): https://github.com/signup
+
+## Bước 1: Tạo bot lấy token
+
+1. Trong Telegram, tìm `@BotFather` (có dấu tích xanh) và bấm **Start**.
+2. Gõ `/newbot`, đặt tên hiển thị (ví dụ `Tin Tức Nhanh`), rồi đặt username kết thúc bằng `bot` (ví dụ `tin_tuc_nhanh_vn_bot`).
+3. BotFather trả về dòng kiểu `1234567890:AAH...xyz`. Đó là **token** — coi như mật khẩu, **không chia sẻ cho ai**.
+
+## Bước 2: Tạo channel và thêm bot làm admin
+
+1. Trong Telegram: menu ☰ → **New Channel**, đặt tên, bấm tạo.
+2. Vào channel → mở trang thông tin channel → **Manage** → **Administrators** → **Add Administrator** → tìm bot của bạn → thêm với quyền mặc định (đủ để đăng bài).
+3. Nên đặt channel ở chế độ **Public** và đặt link dạng `t.me/tenkenh` — bước sau sẽ dễ hơn.
+
+## Bước 3: Lấy chat_id của channel
+
+1. Mở trình duyệt, dán địa chỉ sau (thay `<TOKEN>` bằng token ở Bước 1, thay `tenkenh` bằng username channel của bạn):
+
+   `https://api.telegram.org/bot<TOKEN>/getChat?chat_id=@tenkenh`
+
+2. Kết quả là một đoạn chữ kiểu `{"ok":true,"result":{"id":-1001234567890,...}}`.
+   Ghi lại số **`id`** (bắt đầu bằng `-100...`) — đó là **chat_id**.
+
+> Lưu ý: ai có token là điều khiển được bot. Không gửi token cho người khác, không chụp màn hình có token.
+
+## Bước 4: Đưa code lên GitHub
+
+1. Vào https://github.com/new, đặt tên repo (ví dụ `tin-tuc-bot`), chọn **Public** hoặc **Private** đều được, bấm **Create repository**.
+2. Ở trang repo mới: **Add file → Upload files**, kéo thả `bot.py`, `requirements.txt`, `README.md` (và `state.json` nếu có) cùng **cả thư mục `.github`** (chứa `workflows/news.yml`). Bấm **Commit changes**.
+3. Nếu web không nhận thư mục `.github`: bấm dấu chấm `.` trên bàn phím để mở trình sửa code trên trình duyệt → tạo file mới → gõ tên `.github/workflows/news.yml` → dán nội dung file `news.yml` → Commit.
+4. Kiểm tra: trên repo phải thấy `bot.py`, `requirements.txt`, và đường dẫn `.github/workflows/news.yml`.
+
+## Bước 5: Thêm token và chat_id vào Secrets
+
+1. Trong repo: **Settings → Secrets and variables → Actions → New repository secret**.
+2. Secret 1: Name `TELEGRAM_BOT_TOKEN`, Secret là token ở Bước 1.
+3. Secret 2: Name `TELEGRAM_CHAT_ID`, Secret là số `-100...` ở Bước 3.
+
+## Bước 6: Chạy thử và bật tự động
+
+1. Vào tab **Actions** → nếu có nút xác nhận thì bấm **I understand my workflows, go ahead and enable them**.
+2. Chọn workflow **Ban tin sang 8h (AI + Chinh tri - Phap luat)** → **Run workflow** → **Run workflow**.
+3. Đợi ~1 phút, mở lần chạy vừa xong → bấm job **post-news** → xem log: số feed đọc được, số bài chọn, số tin nhắn đã gửi. Mở channel Telegram xem kết quả.
+4. Sau đó bot tự chạy mỗi ngày lúc **8:00 sáng giờ VN** (lịch cron `0 1 * * *` theo giờ UTC).
+   - GitHub có thể trễ vài phút so với 8:00; giờ trong lời chào là giờ lúc bot thực sự chạy.
+   - Repo không hoạt động khoảng 60 ngày thì GitHub có thể tạm dừng lịch — vào **Actions**, bấm **Enable workflow**.
+   - Chạy tay lúc khác trong ngày vẫn được: bot đăng lời chào theo giờ hiện tại + 5 tin AI + 5 tin Chính trị - Pháp luật mới nhất chưa đăng.
+
+## Bước 7 (tuỳ chọn): Đổi thành phố / nguồn tin
+
+Vào **Settings → Secrets and variables → Actions → New repository secret**:
+
+- `WEATHER_CITY`: tên thành phố muốn xem thời tiết, ví dụ `Đà Nẵng`, `Hồ Chí Minh`, `Cần Thơ`. Không tạo thì mặc định **Hà Nội**.
+- `FEEDS_AI`: các URL RSS cách nhau dấu phẩy — ghi đè nguồn tin AI mặc định (khi tự nhập thì bot lấy nguyên bài, không lọc từ khoá).
+- `FEEDS_POLITICS`: các URL RSS cách nhau dấu phẩy — ghi đè nguồn tin Chính trị - Pháp luật mặc định.
+
+## Lưu ý
+
+- **Lộ token**: vào Telegram, nhắn BotFather gõ `/token` (hoặc `/revoke`) để cấp token mới, rồi cập nhật lại secret `TELEGRAM_BOT_TOKEN`.
+- **Giới hạn miễn phí của GitHub Actions**: repo **Public** không giới hạn số phút; repo **Private** được khoảng 2.000 phút/tháng — bot này chạy chưa tới 1 phút mỗi ngày.
+- Bot chỉ đăng bài **chưa có trong `state.json`** và **mới hơn 48 giờ**, nên không bị trùng hay spam.
+- File `state.json` do workflow tự tạo và tự cập nhật sau mỗi lần chạy — không cần sửa tay.
+- Muốn bot ngừng đăng: **Actions → Ban tin sang 8h → dấu `...` → Disable workflow**.
+- Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python bot.py` — in ra đúng nội dung sẽ đăng.
+
+## Các file trong repo
+
+- `bot.py` — code chính: lời chào + thời tiết, đọc RSS, chọn 5 tin AI + 5 tin Chính trị - Pháp luật, gửi Telegram.
+- `requirements.txt` — thư viện cần cài (`requests`, `feedparser`).
+- `.github/workflows/news.yml` — lịch chạy tự động 8:00 sáng mỗi ngày trên GitHub Actions.
+- `state.json` — danh sách bài đã đăng, do bot tự tạo sau lần chạy đầu.
+
+## Nếu có lỗi
+
+- **Log báo thiếu `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`**: kiểm tra lại tên secret (phải viết đúng chính xác, phân biệt chữ hoa/thường).
+- **Log báo `Bad Request: chat not found`**: sai chat_id, hoặc bot chưa được thêm làm admin trong channel.
+- **Log báo `Not enough rights`**: cấp lại quyền admin cho bot trong channel.
+- **Log báo không lấy được thời tiết**: kiểm tra tên `WEATHER_CITY` (gõ đúng tên thành phố); bot vẫn đăng tin, chỉ thiếu phần thời tiết.
+- **Một vài feed bị bỏ qua**: bình thường — báo có thể đổi địa chỉ RSS hoặc chặn tạm thời; bot vẫn đăng các báo còn lại.
+- **Chạy xong không thấy tin nào**: có thể các bài mới nhất đều đã được đăng trước đó, hoặc đều cũ hơn 48 giờ.
