@@ -98,6 +98,24 @@ Bot thứ hai là **bot Telegram riêng** (`@ban_tin_moi_ngay_bot`) đăng lên 
 - Chạy tay: **Actions → Ban tin moi ngay (thoi tiet - the thao - gia vang) → Run workflow**.
 - Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1` rồi chạy `python daily2.py`.
 
+## Bot thứ 3: "Lịch Học & Sự Kiện HYUTE" (lịch học - sự kiện Đoàn Hội - bài đăng tóm tắt)
+
+Bot thứ ba (`@hyute_lich_sukien_bot`, channel ví dụ `@hyute_lich_sukien`) tự chạy **mỗi 30 phút** trên GitHub Actions (cron `*/30 * * * *`):
+
+1. **Lịch học** — tự đăng nhập cổng `qldaotao.utehy.edu.vn` bằng tài khoản sinh viên, đọc bảng lịch 2 tuần (tuần này + tuần sau). Nếu lịch thay đổi (đổi phòng, đổi tiết, thêm/hủy buổi, ghi chú nghỉ lễ) → đăng ngay **CẬP NHẬT LỊCH HỌC**.
+2. **Sự kiện Đoàn Hội** — đọc `doanhoi.hyute.edu.vn/su-kien` (đang diễn ra / sắp diễn ra) → có sự kiện mới là đăng kèm thời gian, địa điểm, số người đăng ký, link.
+3. **Bài đăng tóm tắt** — tin mới trên cổng trường (`api.hyute.edu.vn`) và tin Đoàn Hội (`doanhoi.hyute.edu.vn/tin-tuc`): tiêu đề + đoạn tóm tắt ngắn + ngày + link.
+
+Lịch gửi:
+- **6:00–12:00 giờ VN**: bản tin sáng 1 lần/ngày (lần chạy đầu tiên sau 6:00, thường khoảng 6:00–6:30): lịch học hôm nay + ngày mai, sự kiện đang/sắp diễn ra, các bài đăng mới.
+- **12:00–23:00**: cứ 30 phút kiểm tra — có gì mới (lịch đổi, sự kiện mới, bài mới) mới đăng.
+- **23:00–6:00**: im lặng, không đăng.
+
+- Secrets cần thêm: `HYUTE_BOT_TOKEN`, `HYUTE_CHAT_ID`, `QLD_USER` (mã sinh viên), `QLD_PASS` (mật khẩu cổng đào tạo). Tài khoản/mật khẩu chỉ nằm trong GitHub Secrets, không lưu vào repo.
+- Chạy tay: **Actions → Lich hoc va su kien HYUTE → Run workflow** (ô `mode`: `auto` = tự động, `digest` = gửi bản tin sáng ngay, `watch` = chỉ kiểm tra thay đổi).
+- 2 trang Facebook của Trường và Đoàn Hội chặn đọc tự động khi chưa đăng nhập, nên bot lấy **tin tương ứng từ cổng chính thức** (cùng nội dung, cùng link) để tóm tắt.
+- Chạy thử không gửi thật trên máy (nếu có cài Python): đặt `DRY_RUN=1`, `QLD_USER=...`, `QLD_PASS=...` rồi chạy `python hyute.py digest` — in ra tin sẽ đăng.
+
 ## Lưu ý
 
 - **Lộ token**: vào Telegram, nhắn BotFather gõ `/token` (hoặc `/revoke`) để cấp token mới, rồi cập nhật lại secret `TELEGRAM_BOT_TOKEN`.
@@ -112,13 +130,16 @@ Bot thứ hai là **bot Telegram riêng** (`@ban_tin_moi_ngay_bot`) đăng lên 
 - `bot.py` — code bản tin 8:00: lời chào + thời tiết, đọc RSS, chọn 5 tin AI + 5 tin Chính trị - Pháp luật, gửi Telegram.
 - `breaking.py` — code tin nóng: quét tin mới nhất mỗi 5 phút, lọc theo từ khoá khẩn cấp/AI mới, gửi Telegram.
 - `daily2.py` — code bot thứ 2 "Bản Tin Mỗi Ngày": thời tiết, giá vàng & tỷ giá, thể thao trong nước + quốc tế (dịch tiếng Việt).
+- `hyute.py` — code bot thứ 3: đăng nhập cổng đào tạo đọc lịch học, đọc sự kiện Đoàn Hội, tóm tắt bài đăng cổng trường + Đoàn Hội.
 - `requirements.txt` — thư viện cần cài (`requests`, `feedparser`).
 - `.github/workflows/news.yml` — lịch chạy tự động 8:00 sáng mỗi ngày trên GitHub Actions.
 - `.github/workflows/breaking.yml` — lịch chạy tin nóng mỗi 5 phút trên GitHub Actions.
 - `.github/workflows/daily2.yml` — lịch chạy bot thứ 2 lúc 7:00 sáng mỗi ngày trên GitHub Actions.
+- `.github/workflows/hyute.yml` — lịch chạy bot thứ 3 mỗi 30 phút trên GitHub Actions.
 - `state.json` — danh sách bài đã đăng của bản tin 8:00, do bot tự tạo sau lần chạy đầu.
 - `breaking_state.json` — danh sách bài đã đăng tin nóng, do bot tự tạo khi có tin nóng đầu tiên.
 - `state2.json` — danh sách bài thể thao đã đăng của bot thứ 2, do bot tự tạo sau lần chạy đầu.
+- `hyute_state.json` — lịch học lần trước + sự kiện/bài đã đăng của bot thứ 3, do bot tự tạo sau lần chạy đầu.
 
 ## Nếu có lỗi
 
@@ -129,3 +150,5 @@ Bot thứ hai là **bot Telegram riêng** (`@ban_tin_moi_ngay_bot`) đăng lên 
 - **Một vài feed bị bỏ qua**: bình thường — báo có thể đổi địa chỉ RSS hoặc chặn tạm thời; bot vẫn đăng các báo còn lại.
 - **Chạy xong không thấy tin nào**: có thể các bài mới nhất đều đã được đăng trước đó, hoặc đều cũ hơn 48 giờ.
 - **Tin nóng không thấy đăng**: bình thường nếu trong 90 phút qua không có bài mới nào khớp từ khoá; mở tab **Actions → Tin nong (cap nhat lien tuc)** xem log dòng `Tin nóng: ... bài mới khớp từ khoá` để biết bot đã quét được gì.
+- **Bot thứ 3 báo `Đăng nhập web trường thất bại`**: mật khẩu cổng đào tạo có thể đã đổi — vào **Settings → Secrets → QLD_PASS** sửa lại (các phần sự kiện, bài đăng vẫn chạy bình thường).
+- **Bot thứ 3 báo `Thiếu QLD_USER / QLD_PASS`**: kiểm tra tên secret đã tạo đúng chưa.
