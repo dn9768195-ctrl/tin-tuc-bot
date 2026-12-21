@@ -1,0 +1,61 @@
+name: Lich hoc va su kien HYUTE
+
+on:
+  schedule:
+    # Chay moi 30 phut; script tu quyet dinh: 06:00 ban tin sang, ngoai gio im lang, con lai theo doi thay doi
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Che do chay (auto / digest / watch)'
+        required: false
+        default: 'auto'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hyute-bot
+  cancel-in-progress: false
+
+jobs:
+  hyute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Lay code
+        uses: actions/checkout@v4
+      - name: Cai Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cai thu vien
+        run: pip install -r requirements.txt
+      - name: Lich hoc - Su kien - Bai dang
+        env:
+          HYUTE_BOT_TOKEN: ${{ secrets.HYUTE_BOT_TOKEN }}
+          HYUTE_CHAT_ID: ${{ secrets.HYUTE_CHAT_ID }}
+          QLD_USER: ${{ secrets.QLD_USER }}
+          QLD_PASS: ${{ secrets.QLD_PASS }}
+        run: python hyute.py "${{ inputs.mode || 'auto' }}"
+      - name: Luu hyute_state.json
+        run: |
+          set -e
+          [ -f hyute_state.json ] || { echo "Khong co hyute_state.json, bo qua"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hyute_state.json
+          if git diff --cached --quiet; then
+            echo "hyute_state.json khong doi"
+            exit 0
+          fi
+          git commit -m "Update hyute state"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Khong push duoc hyute_state.json"
+          exit 1
