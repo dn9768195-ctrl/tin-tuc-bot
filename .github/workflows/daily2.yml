@@ -2,8 +2,8 @@ name: Ban tin moi ngay (thoi tiet - the thao - gia vang)
 
 on:
   schedule:
-    # 7:00 sáng giờ Việt Nam (00:00 UTC) mỗi ngày
-    - cron: '0 0 * * *'
+    # Mỗi giờ một lần (phút 10 — lệch với bot 1 ở phút 05); mỗi lần gộp tất cả nội dung vào 1 tin nhắn
+    - cron: '10 * * * *'
   workflow_dispatch:
 
 permissions:
