@@ -16,6 +16,7 @@ from bot import (
     FORECAST_URL,
     GEO_URL,
     MAX_STATE,
+    UPDATE_WINDOW_MINUTES,
     VN_TZ,
     WEATHER_DESC,
     WEEKDAYS,
@@ -23,13 +24,16 @@ from bot import (
     ensure_utf8_output,
     format_item,
     load_keys,
+    pack_messages,
     pick_diverse,
     tg_send,
 )
 
 STATE_FILE = Path("state2.json")
-DOMESTIC_PER_DAY = 3
-FOREIGN_PER_DAY = 3
+DOMESTIC_PER_RUN = 3
+FOREIGN_PER_RUN = 3
+# báo quốc tế đăng ít hơn báo trong nước -> lấy bài trong 12 giờ, mỗi bài chỉ đăng 1 lần
+FOREIGN_MAX_AGE_HOURS = 12
 MAX_TITLE_LEN = 120
 
 SPORTS_FEEDS = [
@@ -465,14 +469,15 @@ def main():
     state = load_state()
     known = set(state)
     now = datetime.now(VN_TZ)
+    window_hours = UPDATE_WINDOW_MINUTES / 60
 
-    ok_dom, dom_cands = collect_candidates(SPORTS_FEEDS, known)
-    domestic = pick_diverse(dom_cands, DOMESTIC_PER_DAY)
+    ok_dom, dom_cands = collect_candidates(SPORTS_FEEDS, known, max_age_hours=window_hours)
+    domestic = pick_diverse(dom_cands, DOMESTIC_PER_RUN)
     print(f"Feed thể thao trong nước: {ok_dom}/{len(SPORTS_FEEDS)} → {len(dom_cands)} bài mới, chọn {len(domestic)}")
 
     foreign_feeds = [(u, False) for u in FOREIGN_SPORTS_FEEDS]
-    ok_for, for_cands = collect_candidates(foreign_feeds, known)
-    foreign_picked = pick_diverse(for_cands, FOREIGN_PER_DAY, max_per_source=1)
+    ok_for, for_cands = collect_candidates(foreign_feeds, known, max_age_hours=FOREIGN_MAX_AGE_HOURS)
+    foreign_picked = pick_diverse(for_cands, FOREIGN_PER_RUN, max_per_source=1)
     print(f"Feed thể thao quốc tế: {ok_for}/{len(foreign_feeds)} → {len(for_cands)} bài mới, chọn {len(foreign_picked)}")
     for item in foreign_picked:
         link = item["link"].split("?", 1)[0].split("#", 1)[0]
@@ -492,7 +497,7 @@ def main():
     gold = get_gold()
     fx = get_fx()
 
-    outbox = [
+    blocks = [
         {
             "text": f"<b>BẢN TIN MỖI NGÀY</b>\n{WEEKDAYS[now.weekday()]}, {now:%d/%m/%Y} — {now:%H:%M}\n\n"
             + format_weather(now, weather),
@@ -501,45 +506,47 @@ def main():
         {"text": format_market(gold, fx), "kind": "market"},
     ]
     if domestic:
-        outbox.append({"text": f"<b>{len(domestic)} tin thể thao trong nước</b>", "kind": "header"})
+        blocks.append({"text": f"<b>{len(domestic)} tin thể thao trong nước</b>", "kind": "header"})
         for i, item in enumerate(domestic, 1):
-            outbox.append({"text": format_item(i, item), "kind": "item", "key": item["key"], "item": item})
+            blocks.append({"text": format_item(i, item), "kind": "item", "key": item["key"], "item": item})
     if foreign_picked:
-        outbox.append(
+        blocks.append(
             {
                 "text": f"<b>{len(foreign_picked)} tin thể thao quốc tế</b>\n(báo nước ngoài, dịch ngắn gọn)",
                 "kind": "header",
             }
         )
         for i, item in enumerate(foreign_picked, 1):
-            outbox.append({"text": format_item(i, item), "kind": "item", "key": item["key"], "item": item})
+            blocks.append({"text": format_item(i, item), "kind": "item", "key": item["key"], "item": item})
 
+    parts = pack_messages(blocks)
     if dry_run:
-        for msg in outbox:
-            print("\n" + "-" * 30 + f" [{msg['kind']}]")
-            print(msg["text"])
-        print(f"\n[DRY_RUN] Tổng {len(outbox)} tin nhắn sẽ gửi; không gọi Telegram, không ghi state2.json")
+        for n, part in enumerate(parts, 1):
+            print("\n" + "-" * 30 + f" [tin nhắn {n}]")
+            print("\n\n".join(b["text"] for b in part))
+        print(f"\n[DRY_RUN] Sẽ gửi {len(parts)} tin nhắn; không gọi Telegram, không ghi state2.json")
         return
 
     sent = 0
     posted = 0
     total = len(domestic) + len(foreign_picked)
-    for i, msg in enumerate(outbox, 1):
-        if tg_send(token, chat_id, msg["text"]):
+    for n, part in enumerate(parts, 1):
+        text = "\n\n".join(b["text"] for b in part)
+        if tg_send(token, chat_id, text):
             sent += 1
-            if msg["kind"] == "item":
-                state.append(msg["key"])
-                posted += 1
-                print(f"[{i}/{len(outbox)}] Đã đăng: {msg['item']['title']} ({msg['item']['source']})")
-            else:
-                print(f"[{i}/{len(outbox)}] Đã đăng: {msg['kind']}")
+            print(f"[{n}/{len(parts)}] Đã đăng tin nhắn ({len(text)} ký tự)")
+            for b in part:
+                if b["kind"] == "item":
+                    state.append(b["key"])
+                    posted += 1
+                    print(f"   {b['item']['title']} ({b['item']['source']})")
         else:
-            print(f"[{i}/{len(outbox)}] Thất bại: {msg['kind']} {msg.get('item', {}).get('title', '')}")
-        if i < len(outbox):
+            print(f"[{n}/{len(parts)}] Gửi thất bại")
+        if n < len(parts):
             time.sleep(DELAY_BETWEEN)
 
     save_state(state)
-    print(f"Hoàn tất: gửi {sent}/{len(outbox)} tin nhắn, {posted}/{total} bài thể thao, state lưu {min(len(state), MAX_STATE)} link")
+    print(f"Hoàn tất: gửi {sent}/{len(parts)} tin nhắn, {posted}/{total} bài thể thao, state lưu {min(len(state), MAX_STATE)} link")
 
 
 if __name__ == "__main__":
