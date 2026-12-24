@@ -16,7 +16,13 @@ STATE_FILE = Path("state.json")
 BREAKING_STATE_FILE = Path("breaking_state.json")
 MAX_STATE = 1000
 PER_CATEGORY = 5
-MAX_AGE_HOURS = 48
+PER_SOURCE = 2
+BREAKING_PER_RUN = 5
+MORNING_HOUR = 8  # giờ VN: tin nhắn 8:00 sáng kèm lời chào + thời tiết
+# Bot chạy mỗi giờ 1 lần -> chỉ lấy bài mới hơn 90 phút (đủ phủ kín 1 giờ kể cả khi GitHub chạy trễ)
+UPDATE_WINDOW_MINUTES = 90
+MAX_AGE_HOURS = 48  # mặc định của collect_candidates khi không truyền cửa sổ thời gian
+MESSAGE_LIMIT = 4000  # Telegram tối đa 4096 ký tự/tin nhắn
 DELAY_BETWEEN = 3
 VN_TZ = timezone(timedelta(hours=7))
 DEFAULT_CITY = "Hà Nội"
@@ -77,6 +83,50 @@ POLITICS_FEEDS = [
     ("https://dantri.com.vn/rss/thoi-su.rss", False),
     ("https://dantri.com.vn/rss/phap-luat.rss", False),
     ("https://nhandan.vn/rss/chinhtri.rss", False),
+]
+
+# "tin mới nhất" của các báo lớn + chuyên mục công nghệ (bắt tin AI mới) + chuyên mục AI VnExpress
+BREAKING_FEEDS = [
+    ("https://vnexpress.net/rss/tin-moi-nhat.rss", "general"),
+    ("https://tuoitre.vn/rss/tin-moi-nhat.rss", "general"),
+    ("https://thanhnien.vn/rss/home.rss", "general"),
+    ("https://dantri.com.vn/rss/tin-moi-nhat.rss", "general"),
+    ("https://nhandan.vn/rss/tin-moi-nhat.rss", "general"),
+    ("https://tuoitre.vn/rss/cong-nghe.rss", "general"),
+    ("https://thanhnien.vn/rss/cong-nghe.rss", "general"),
+    ("https://dantri.com.vn/rss/cong-nghe.rss", "general"),
+    ("https://vov.vn/rss/cong-nghe.rss", "general"),
+    ("https://vnexpress.net/rss/ai.rss", "ai"),
+]
+
+# Tiêu đề chứa 1 trong các cụm này -> coi là tin khẩn cấp/quan trọng
+HOT_KEYWORDS = [
+    # an ninh - quân sự
+    "khẩn cấp", "thiết quân luật", "đảo chính", "khủng bố", "tấn công", "đột kích",
+    "bắn phá", "pháo kích", "tên lửa", "chiến sự", "không kích", "oanh kích", "xâm lược", "ngừng bắn",
+    "đình chiến", "vũ khí hạt nhân", "di tản", "sơ tán",
+    # thiên tai - tai nạn lớn
+    "động đất", "sóng thần", "siêu bão", "bão số", "lũ quét", "lũ lụt", "sạt lở",
+    "vỡ đê", "hỏa hoạn", "cháy lớn", "nổ lớn", "thảm họa", "thảm kịch", "sập",
+    "thiệt mạng", "tử vong", "thương vong", "mất tích",
+    # chính trị - pháp luật
+    "từ chức", "miễn nhiệm", "bãi nhiệm", "bầu cử", "biểu tình", "truy nã",
+    "khởi tố", "bắt giữ", "bắt tạm giam", "kết án", "tử hình",
+    "nghị định", "thông tư", "dự luật", "sửa đổi luật", "luật sửa đổi",
+    "quy định mới", "chính sách mới", "có hiệu lực", "bãi bỏ", "ban hành",
+    # kinh tế lớn
+    "trừng phạt", "cấm vận", "phá sản", "vỡ nợ",
+]
+
+# Tin AI mới: bài ở chuyên mục AI (hoặc bài có nhắc AI) mà tiêu đề nói ra mắt/công bố/ngừng...
+AI_NEWS_WORDS = [
+    "ra mắt", "chính thức", "công bố", "phát hành", "trình làng", "giới thiệu",
+    "thế hệ mới", "phiên bản mới", "sắp ra", "nâng cấp", "ngừng hoạt động",
+    "khai tử", "miễn phí",
+]
+AI_MODEL_WORDS = [
+    "gpt", "chatgpt", "openai", "gemini", "claude", "anthropic", "grok", "llama",
+    "qwen", "deepseek", "sora", "veo", "copilot", "llm",
 ]
 
 SOURCE_NAMES = {
@@ -156,9 +206,13 @@ def load_state():
     return load_keys(STATE_FILE)
 
 
-def save_state(keys):
+def save_keys(path, keys):
     keys = keys[-MAX_STATE:]
-    STATE_FILE.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
+    path.write_text(json.dumps(keys, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def save_state(keys):
+    save_keys(STATE_FILE, keys)
 
 
 def fetch_feed(url):
@@ -225,8 +279,8 @@ def entry_time(entry):
     return None
 
 
-def collect_candidates(feeds, known):
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+def collect_candidates(feeds, known, max_age_hours=MAX_AGE_HOURS):
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
     candidates = []
     seen = set()
     ok_feeds = 0
@@ -278,12 +332,78 @@ def pick_diverse(candidates, limit, max_per_source=2):
     return picked
 
 
-def format_item(number, item):
+def format_item(number, item, note=""):
     # parse_mode=HTML: escape &, <, > để tiêu đề/link có ký tự đặc biệt không làm lỗi
     title = html.escape(item["title"], quote=False)
     source = html.escape(item["source"], quote=False)
     link = html.escape(item["link"], quote=False)
-    return f"{number}. <b>{title}</b>\n{source}\n{link}"
+    tail = f" ({note})" if note else ""
+    return f"{number}. <b>{title}</b> — {source}{tail}\n{link}"
+
+
+def pack_messages(blocks, limit=MESSAGE_LIMIT):
+    # gộp nhiều mục vào chung 1 tin nhắn; chỉ tách phần mới khi vượt giới hạn ký tự Telegram
+    parts, cur, cur_len = [], [], 0
+    for b in blocks:
+        extra = len(b["text"]) + (2 if cur else 0)
+        if cur and cur_len + extra > limit:
+            parts.append(cur)
+            cur, cur_len = [b], len(b["text"])
+        else:
+            cur.append(b)
+            cur_len += extra
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def hot_match(title):
+    low = title.lower()
+    return next((k for k in HOT_KEYWORDS if k in low), None)
+
+
+def ai_launch_match(title):
+    low = title.lower()
+    return next((k for k in AI_NEWS_WORDS if k in low), None)
+
+
+def ai_related(title):
+    low = title.lower()
+    return is_ai_title(title) or any(w in low for w in AI_MODEL_WORDS)
+
+
+def collect_breaking(known, now_utc):
+    cutoff = now_utc - timedelta(minutes=UPDATE_WINDOW_MINUTES)
+    found, seen = [], set()
+    for feed_url, kind in BREAKING_FEEDS:
+        parsed = fetch_feed(feed_url)
+        if parsed is None:
+            continue
+        source = source_name(feed_url, parsed)
+        for entry in parsed.entries:
+            link = str(entry.get("link") or "").strip()
+            title = " ".join(html.unescape(str(entry.get("title") or "")).split())
+            if not link.startswith(("http://", "https://")) or not title:
+                continue
+            key = norm_link(link)
+            if key in known or key in seen:
+                continue
+            published = entry_time(entry)
+            if published is None or published < cutoff:
+                continue
+            match = hot_match(title)
+            if match is None:
+                launch = ai_launch_match(title)
+                if launch and (kind == "ai" or ai_related(title)):
+                    match = launch
+            if match is None:
+                continue
+            seen.add(key)
+            found.append(
+                {"key": key, "link": link, "title": title, "source": source, "published": published}
+            )
+    found.sort(key=lambda c: c["published"], reverse=True)
+    return found
 
 
 def get_weather(city):
@@ -416,60 +536,90 @@ def main():
         sys.exit(1)
 
     state = load_state()
-    # gộp link đã đăng ở chế độ tin nóng để bản tin 8h không đăng trùng
-    known = set(state) | set(load_keys(BREAKING_STATE_FILE))
+    brk_state = load_keys(BREAKING_STATE_FILE)
+    known = set(state) | set(brk_state)
     now = datetime.now(VN_TZ)
+    window_hours = UPDATE_WINDOW_MINUTES / 60
 
-    ok_ai, ai_cands = collect_candidates(ai_feeds, known)
-    ok_pol, pol_cands = collect_candidates(pol_feeds, known)
-    ai_items = pick_diverse(ai_cands, PER_CATEGORY)
-    pol_items = pick_diverse(pol_cands, PER_CATEGORY)
+    breaking = collect_breaking(known, now.astimezone(timezone.utc))[:BREAKING_PER_RUN]
+    # tin nóng đã chọn thì không lặp lại ở mục AI / Chính trị - Pháp luật
+    known.update(c["key"] for c in breaking)
+    ok_ai, ai_cands = collect_candidates(ai_feeds, known, max_age_hours=window_hours)
+    ok_pol, pol_cands = collect_candidates(pol_feeds, known, max_age_hours=window_hours)
+    ai_items = pick_diverse(ai_cands, PER_CATEGORY, PER_SOURCE)
+    pol_items = pick_diverse(pol_cands, PER_CATEGORY, PER_SOURCE)
     print(
-        f"Feed AI: {ok_ai}/{len(ai_feeds)} → {len(ai_cands)} bài mới, chọn {len(ai_items)}; "
+        f"Tin nóng: {len(breaking)} bài; Feed AI: {ok_ai}/{len(ai_feeds)} → {len(ai_cands)} bài mới, chọn {len(ai_items)}; "
         f"Feed Chính trị - Pháp luật: {ok_pol}/{len(pol_feeds)} → {len(pol_cands)} bài mới, chọn {len(pol_items)}"
     )
 
-    weather = get_weather(city)
-    if weather is None:
-        print(f"[WARN] Không lấy được thời tiết cho {city!r}")
-
-    outbox = [{"text": format_greeting(now, weather), "kind": "greeting", "key": None}]
-    for title, items in (
-        ("AI", ai_items),
-        ("Chính trị - Pháp luật", pol_items),
-    ):
+    morning = now.hour == MORNING_HOUR
+    blocks = []
+    if morning:
+        weather = get_weather(city)
+        if weather is None:
+            print(f"[WARN] Không lấy được thời tiết cho {city!r}")
+        blocks.append({"text": format_greeting(now, weather), "kind": "greeting"})
+    elif not (breaking or ai_items or pol_items):
+        print("Không có tin mới trong giờ qua, không đăng gì.")
+        return
+    if not morning:
+        blocks.append(
+            {
+                "text": f"<b>📰 BẢN TIN CẬP NHẬT</b> — {WEEKDAYS[now.weekday()]}, {now:%d/%m/%Y} · {now:%H:%M}",
+                "kind": "header",
+            }
+        )
+    if breaking:
+        blocks.append({"text": "<b>🔥 TIN NÓNG</b>", "kind": "header"})
+        for i, c in enumerate(breaking, 1):
+            when = c["published"].astimezone(VN_TZ)
+            blocks.append(
+                {"text": format_item(i, c, f"{when:%H:%M}"), "kind": "breaking", "key": c["key"], "item": c}
+            )
+    for label, items in (("🤖 TIN AI", ai_items), ("🏛️ CHÍNH TRỊ - PHÁP LUẬT", pol_items)):
         if not items:
             continue
-        outbox.append({"text": f"<b>{len(items)} tin {title} hôm nay</b>", "kind": "header", "key": None})
+        blocks.append({"text": f"<b>{label}</b>", "kind": "header"})
         for i, item in enumerate(items, 1):
-            outbox.append({"text": format_item(i, item), "kind": "item", "key": item["key"], "item": item})
+            blocks.append({"text": format_item(i, item), "kind": "news", "key": item["key"], "item": item})
 
+    parts = pack_messages(blocks)
+    total = len(breaking) + len(ai_items) + len(pol_items)
     if dry_run:
-        for msg in outbox:
-            print("\n" + "-" * 30 + f" [{msg['kind']}]")
-            print(msg["text"])
-        print(f"\n[DRY_RUN] Tổng {len(outbox)} tin nhắn sẽ gửi; không gọi Telegram, không ghi state.json")
+        for n, part in enumerate(parts, 1):
+            print("\n" + "-" * 30 + f" [tin nhắn {n}]")
+            print("\n\n".join(b["text"] for b in part))
+        print(f"\n[DRY_RUN] Sẽ gửi {len(parts)} tin nhắn (gộp {total} tin); không gọi Telegram, không ghi state")
         return
 
-    sent = 0
-    posted_articles = 0
-    total_articles = len(ai_items) + len(pol_items)
-    for i, msg in enumerate(outbox, 1):
-        if tg_send(token, chat_id, msg["text"]):
+    sent = posted_brk = posted_news = 0
+    for n, part in enumerate(parts, 1):
+        text = "\n\n".join(b["text"] for b in part)
+        if tg_send(token, chat_id, text):
             sent += 1
-            if msg["kind"] == "item":
-                state.append(msg["key"])
-                posted_articles += 1
-                print(f"[{i}/{len(outbox)}] Đã đăng: {msg['item']['title']} ({msg['item']['source']})")
-            else:
-                print(f"[{i}/{len(outbox)}] Đã đăng: {msg['kind']}")
+            print(f"[{n}/{len(parts)}] Đã đăng tin nhắn ({len(text)} ký tự)")
+            for b in part:
+                if b["kind"] == "breaking":
+                    brk_state.append(b["key"])
+                    posted_brk += 1
+                    print(f"   TIN NÓNG: {b['item']['title']} ({b['item']['source']})")
+                elif b["kind"] == "news":
+                    state.append(b["key"])
+                    posted_news += 1
+                    print(f"   {b['item']['title']} ({b['item']['source']})")
         else:
-            print(f"[{i}/{len(outbox)}] Thất bại: {msg['kind']} {msg.get('item', {}).get('title', '')}")
-        if i < len(outbox):
+            print(f"[{n}/{len(parts)}] Gửi thất bại")
+        if n < len(parts):
             time.sleep(DELAY_BETWEEN)
 
     save_state(state)
-    print(f"Hoàn tất: gửi {sent}/{len(outbox)} tin nhắn, {posted_articles}/{total_articles} bài báo, state lưu {min(len(state), MAX_STATE)} link")
+    if posted_brk:
+        save_keys(BREAKING_STATE_FILE, brk_state)
+    print(
+        f"Hoàn tất: gửi {sent}/{len(parts)} tin nhắn — {posted_brk} tin nóng, {posted_news} bài báo; "
+        f"state lưu {min(len(state), MAX_STATE)} link, tin nóng {min(len(brk_state), MAX_STATE)} link"
+    )
 
 
 if __name__ == "__main__":
