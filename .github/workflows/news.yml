@@ -1,9 +1,9 @@
-name: Ban tin sang 8h (AI + Chinh tri - Phap luat)
+      name: Ban tin cap nhat moi gio (AI + Chinh tri - Phap luat + Tin nong)
 
 on:
   schedule:
-    # 01:00 UTC = 08:00 giờ Việt Nam (UTC+7), mỗi ngày
-    - cron: '0 1 * * *'
+    # Mỗi giờ một lần (phút 05 — GitHub hay trễ ở đầu giờ); mỗi lần gộp tất cả tin mới vào 1 tin nhắn
+    - cron: '5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
       - name: Cai thu vien
         run: pip install -r requirements.txt
 
-      - name: Dang ban tin sang
+      - name: Dang ban tin cap nhat
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -38,17 +38,24 @@ jobs:
           FEEDS_POLITICS: ${{ secrets.FEEDS_POLITICS }}
         run: python bot.py
 
-      - name: Luu state.json
+      - name: Luu state.json + breaking_state.json
         run: |
           set -e
-          [ -f state.json ] || { echo "Khong co state.json, bo qua"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state.json
+          [ -f state.json ] && git add state.json || true
+          [ -f breaking_state.json ] && git add breaking_state.json || true
           if git diff --cached --quiet; then
-            echo "state.json khong doi"
+            echo "State khong doi"
             exit 0
           fi
-          git commit -m "Update state"
-          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git commit -m "Update news state"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Khong push duoc state"
+          exit 1
