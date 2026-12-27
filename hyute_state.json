@@ -1,53 +1,6 @@
 {
- "last_digest": "2026-12-27",
+ "last_digest": "2026-12-28",
  "schedule": {
-  "2026-12-21": {
-   "items": [
-    [
-     "7 - 10",
-     "LL1203",
-     "Pháp luật và đạo đức nghề nghiệp",
-     "LL1203_104262 1",
-     "A1-318",
-     "NGÔ THỊ HÒA"
-    ]
-   ],
-   "notes": []
-  },
-  "2026-12-24": {
-   "items": [
-    [
-     "2 - 5",
-     "IT1101",
-     "Năng lực số và ứng dụng AI",
-     "IT1101_104262 1",
-     "A1-220",
-     "BÙI THỊ HỒNG HẠNH"
-    ],
-    [
-     "7 - 11",
-     "TE1101",
-     "Tư duy và kỹ năng hợp tác chuyên nghiệp",
-     "TE1101_104262 1",
-     "A1-315",
-     "LÊ NGỌC PHƯƠNG"
-    ]
-   ],
-   "notes": []
-  },
-  "2026-12-25": {
-   "items": [
-    [
-     "8 - 10",
-     "PE1101",
-     "Giáo dục thể chất 1",
-     "PE1101_104262 1",
-     "SANTD2",
-     "NGUYỄN VĂN KHÁNH"
-    ]
-   ],
-   "notes": []
-  },
   "2026-12-29": {
    "items": [
     [
@@ -78,6 +31,74 @@
      "LL1203_104262 1",
      "A1-315",
      "NGÔ THỊ HÒA"
+    ]
+   ],
+   "notes": []
+  },
+  "2027-01-05": {
+   "items": [
+    [
+     "8 - 10",
+     "PE1101",
+     "Giáo dục thể chất 1",
+     "PE1101_104262 1",
+     "SANTD2",
+     "NGUYỄN VĂN KHÁNH"
+    ]
+   ],
+   "notes": []
+  },
+  "2027-01-06": {
+   "items": [
+    [
+     "2 - 5",
+     "IT1101",
+     "Năng lực số và ứng dụng AI",
+     "IT1101_104262 1",
+     "A1-114",
+     "BÙI THỊ HỒNG HẠNH"
+    ],
+    [
+     "7 - 9",
+     "IT1101",
+     "Năng lực số và ứng dụng AI",
+     "IT1101_104262 1",
+     "A1-114",
+     "BÙI THỊ HỒNG HẠNH"
+    ]
+   ],
+   "notes": []
+  },
+  "2027-01-07": {
+   "items": [
+    [
+     "2 - 5",
+     "IT1101",
+     "Năng lực số và ứng dụng AI",
+     "IT1101_104262 1",
+     "A1-114",
+     "BÙI THỊ HỒNG HẠNH"
+    ],
+    [
+     "7 - 9",
+     "LL1203",
+     "Pháp luật và đạo đức nghề nghiệp",
+     "LL1203_104262 1",
+     "A1-315",
+     "NGÔ THỊ HÒA"
+    ]
+   ],
+   "notes": []
+  },
+  "2027-01-08": {
+   "items": [
+    [
+     "8 - 10",
+     "PE1101",
+     "Giáo dục thể chất 1",
+     "PE1101_104262 1",
+     "SANTD2",
+     "NGUYỄN VĂN KHÁNH"
     ]
    ],
    "notes": []
